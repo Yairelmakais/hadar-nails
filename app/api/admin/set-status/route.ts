@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { isAdminAuthorized } from "@/lib/adminAuth";
 
 const ALLOWED = new Set(["scheduled", "cancelled", "done", "no_show"]);
 
 export async function POST(req: Request) {
+  if (!isAdminAuthorized(req)) {
+    return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  }
   const body = await req.json().catch(() => null);
   const appointment_id = body?.appointment_id;
   const status = body?.status;

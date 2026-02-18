@@ -11,6 +11,8 @@ type Appointment = {
   patients: { full_name: string; phone: string } | null;
 };
 
+type StatusFilter = "all" | "scheduled" | "done" | "no_show" | "cancelled";
+
 function formatTime(iso: string) {
   return new Date(iso).toLocaleTimeString("he-IL", {
     hour: "2-digit",
@@ -36,38 +38,36 @@ function statusLabel(status: string) {
 function statusColor(status: string) {
   switch (status) {
     case "done":
-      return "#22c55e"; // ירוק
+      return "#22c55e";
     case "scheduled":
-      return "#3b82f6"; // כחול
+      return "#3b82f6";
     case "no_show":
-      return "#f59e0b"; // כתום
+      return "#f59e0b";
     case "cancelled":
-      return "#ef4444"; // אדום
+      return "#ef4444";
     default:
       return "#999";
   }
 }
 
 export default function AdminPage() {
-  // auth
   const [authenticated, setAuthenticated] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(true);
   const [password, setPassword] = useState("");
 
-  // data
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [loading, setLoading] = useState(false);
 
-  // filters
-  const [statusFilter, setStatusFilter] = useState<
-    "all" | "scheduled" | "done" | "no_show" | "cancelled"
-  >("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [query, setQuery] = useState("");
 
   useEffect(() => {
-    if (sessionStorage.getItem("admin_auth") === "true") {
-      setAuthenticated(true);
-    }
+    (async () => {
+      const res = await fetch("/api/admin/me");
+      setAuthenticated(res.ok);
+      setCheckingAuth(false);
+    })();
   }, []);
 
   async function login() {
@@ -84,13 +84,12 @@ export default function AdminPage() {
       return;
     }
 
-    sessionStorage.setItem("admin_auth", "true");
     setAuthenticated(true);
     setPassword("");
   }
 
-  function logout() {
-    sessionStorage.removeItem("admin_auth");
+  async function logout() {
+    await fetch("/api/admin/logout", { method: "POST" });
     setAuthenticated(false);
   }
 
@@ -124,9 +123,10 @@ export default function AdminPage() {
     }
   }
 
-  // לטעון תורים רק אחרי התחברות (כדי לא להפעיל API סתם)
   useEffect(() => {
-    if (authenticated) loadAppointments();
+    if (authenticated) {
+      void loadAppointments();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, authenticated]);
 
@@ -144,7 +144,10 @@ export default function AdminPage() {
     return statusOk && queryOk;
   });
 
-  // LOGIN SCREEN
+  if (checkingAuth) {
+    return <main dir="rtl" style={{ padding: 40, fontFamily: "sans-serif" }}>טוען...</main>;
+  }
+
   if (!authenticated) {
     return (
       <main dir="rtl" style={{ padding: 40, fontFamily: "sans-serif" }}>
@@ -178,7 +181,6 @@ export default function AdminPage() {
     );
   }
 
-  // ADMIN SCREEN
   return (
     <main dir="rtl" style={{ padding: 40, fontFamily: "sans-serif" }}>
       <div
@@ -206,7 +208,6 @@ export default function AdminPage() {
         </button>
       </div>
 
-      {/* Date */}
       <div style={{ marginBottom: 16 }}>
         <label style={{ display: "block", marginBottom: 6 }}>בחר תאריך</label>
         <input
@@ -217,12 +218,11 @@ export default function AdminPage() {
         />
       </div>
 
-      {/* Status Filter */}
       <div style={{ marginBottom: 16 }}>
         <label style={{ display: "block", marginBottom: 6 }}>סינון לפי סטטוס</label>
         <select
           value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value as any)}
+          onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
           style={{ padding: 10, borderRadius: 8 }}
         >
           <option value="all">הכל</option>
@@ -233,7 +233,6 @@ export default function AdminPage() {
         </select>
       </div>
 
-      {/* Search */}
       <div style={{ marginBottom: 20 }}>
         <label style={{ display: "block", marginBottom: 6 }}>חיפוש (שם / טלפון / שירות)</label>
         <input
@@ -246,9 +245,7 @@ export default function AdminPage() {
 
       {loading && <p>טוען...</p>}
 
-      {!loading && filteredAppointments.length === 0 && (
-        <p>אין תורים מתאימים לסינון שבחרת</p>
-      )}
+      {!loading && filteredAppointments.length === 0 && <p>אין תורים מתאימים לסינון שבחרת</p>}
 
       {!loading && filteredAppointments.length > 0 && (
         <div style={{ marginTop: 16, overflowX: "auto" }}>
@@ -278,14 +275,10 @@ export default function AdminPage() {
 
                     <td style={{ padding: 10 }}>{a.patients?.full_name ?? "לקוחה"}</td>
 
-                    <td style={{ padding: 10, whiteSpace: "nowrap" }}>
-                      {a.patients?.phone ?? "-"}
-                    </td>
+                    <td style={{ padding: 10, whiteSpace: "nowrap" }}>{a.patients?.phone ?? "-"}</td>
 
                     <td style={{ padding: 10 }}>
-                      <strong style={{ color: statusColor(a.status) }}>
-                        {statusLabel(a.status)}
-                      </strong>
+                      <strong style={{ color: statusColor(a.status) }}>{statusLabel(a.status)}</strong>
                     </td>
 
                     <td style={{ padding: 10 }}>

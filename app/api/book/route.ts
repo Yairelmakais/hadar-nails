@@ -80,7 +80,8 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ ok: true, appointment_id: apptId });
-  } catch (e: any) {
-    return NextResponse.json({ ok: false, error: String(e?.message || e) }, { status: 500 });
+  } catch (e: unknown) {
+    const errorMessage = e instanceof Error ? e.message : String(e);
+    return NextResponse.json({ ok: false, error: errorMessage }, { status: 500 });
   }
 }
