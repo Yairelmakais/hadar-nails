@@ -85,7 +85,7 @@ export async function GET(req: Request) {
     const startMin = toMinutes(window.start);
     const endMin = toMinutes(window.end);
 
-   const step = durationMin; // סלוטים לפי משך טיפול
+    const step = Math.max(slotStep, 1);
     for (let t = startMin; t + durationMin <= endMin; t += step) {
       const start = dt.startOf("day").plus({ minutes: t }).toMillis();
       const end = dt.startOf("day").plus({ minutes: t + durationMin }).toMillis();

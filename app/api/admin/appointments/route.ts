@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { DateTime } from "luxon";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { isAdminAuthorized } from "@/lib/adminAuth";
 
 export async function GET(req: Request) {
+  if (!isAdminAuthorized(req)) {
+    return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  }
   const clinicId = process.env.CLINIC_ID!;
   const url = new URL(req.url);
   const date = url.searchParams.get("date");
